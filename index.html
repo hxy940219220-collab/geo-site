@@ -1,0 +1,1906 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>从 0 到 1 入门 GEO：给小白看的生成式引擎优化完整指南</title>
+<script>document.documentElement.classList.add('js');</script>
+<style>
+/* =============================================
+   CSS Variables & Reset
+============================================= */
+:root {
+  --ink: #080E1A;
+  --ink-80: #2D3748;
+  --ink-50: #64748B;
+  --ink-30: #94A3B8;
+  --ink-10: #E2E8F0;
+  --bg: #F8F9FB;
+  --bg-card: #FFFFFF;
+  --bg-alt: #F1F5F9;
+  --accent: #2563EB;
+  --accent-light: #EFF6FF;
+  --accent-hover: #1D4ED8;
+  --teal: #0D9488;
+  --teal-light: #F0FDFA;
+  --amber: #D97706;
+  --amber-light: #FFFBEB;
+  --rose: #E11D48;
+  --rose-light: #FFF1F2;
+  --violet: #7C3AED;
+  --violet-light: #F5F3FF;
+  --green: #059669;
+  --green-light: #ECFDF5;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+  --shadow: 0 4px 16px rgba(0,0,0,.07), 0 2px 6px rgba(0,0,0,.05);
+  --shadow-lg: 0 12px 40px rgba(0,0,0,.10), 0 4px 12px rgba(0,0,0,.06);
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --nav-h: 64px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; font-size: 16px; }
+body {
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.7;
+  overflow-x: hidden;
+}
+img { max-width: 100%; display: block; }
+a { color: var(--accent); text-decoration: none; }
+
+/* =============================================
+   Typography
+============================================= */
+h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
+h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; }
+h3 { font-size: clamp(1.1rem, 2vw, 1.35rem); font-weight: 600; line-height: 1.4; }
+h4 { font-size: 1rem; font-weight: 600; }
+p { color: var(--ink-80); }
+
+/* =============================================
+   Layout Utilities
+============================================= */
+.container { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+.section { padding: 88px 0; }
+.section-alt { background: var(--bg-alt); }
+.section-dark { background: var(--ink); color: #fff; }
+.section-dark p, .section-dark h3, .section-dark h4 { color: rgba(255,255,255,.85); }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+
+.section-label {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--accent); background: var(--accent-light);
+  padding: 5px 12px; border-radius: 99px; margin-bottom: 16px;
+}
+.section-title { margin-bottom: 12px; }
+.section-desc { font-size: 1.05rem; color: var(--ink-50); max-width: 600px; margin-bottom: 48px; }
+
+/* Scroll reveal */
+.reveal { opacity: 1; transform: none; }
+.js .reveal { opacity: 0; transform: translateY(28px); transition: opacity .6s ease, transform .6s ease; }
+.js .reveal.visible { opacity: 1; transform: none; }
+.reveal-delay-1 { transition-delay: .1s; }
+.reveal-delay-2 { transition-delay: .2s; }
+.reveal-delay-3 { transition-delay: .3s; }
+.reveal-delay-4 { transition-delay: .4s; }
+
+/* =============================================
+   Navigation
+============================================= */
+#nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+  height: var(--nav-h);
+  background: rgba(248,249,251,.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--ink-10);
+  transition: box-shadow .3s;
+}
+#nav.scrolled { box-shadow: var(--shadow); }
+.nav-inner { display: flex; align-items: center; justify-content: space-between; height: 100%; }
+.nav-logo { font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em; color: var(--ink); }
+.nav-logo span { color: var(--accent); }
+.nav-links { display: flex; gap: 4px; align-items: center; }
+.nav-links a {
+  font-size: .82rem; font-weight: 500; color: var(--ink-50);
+  padding: 6px 10px; border-radius: 6px;
+  transition: color .2s, background .2s;
+}
+.nav-links a:hover, .nav-links a.active { color: var(--accent); background: var(--accent-light); }
+.nav-cta {
+  font-size: .82rem; font-weight: 600; color: #fff;
+  background: var(--accent); padding: 7px 16px; border-radius: 8px;
+  transition: background .2s, transform .15s;
+}
+.nav-cta:hover { background: var(--accent-hover); transform: translateY(-1px); }
+.nav-toggle { display: none; cursor: pointer; padding: 8px; }
+.nav-toggle span { display: block; width: 22px; height: 2px; background: var(--ink); margin: 4px 0; border-radius: 2px; transition: .3s; }
+
+/* =============================================
+   Hero
+============================================= */
+#hero {
+  padding-top: calc(var(--nav-h) + 72px);
+  padding-bottom: 88px;
+  background: linear-gradient(140deg, #F0F6FF 0%, #F8F9FB 50%, #F0FDF4 100%);
+  overflow: hidden;
+  position: relative;
+}
+#hero::before {
+  content: '';
+  position: absolute; top: -200px; right: -200px;
+  width: 700px; height: 700px;
+  background: radial-gradient(circle, rgba(37,99,235,.06) 0%, transparent 70%);
+  pointer-events: none;
+}
+.hero-grid { display: grid; grid-template-columns: 1fr 480px; gap: 60px; align-items: center; }
+.hero-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--teal); background: var(--teal-light);
+  border: 1px solid rgba(13,148,136,.15);
+  padding: 5px 14px; border-radius: 99px; margin-bottom: 20px;
+}
+.hero-badge::before { content: '●'; font-size: .5rem; animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+.hero-title { margin-bottom: 20px; }
+.hero-title .highlight {
+  background: linear-gradient(135deg, var(--accent) 0%, #7C3AED 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.hero-desc { font-size: 1.1rem; color: var(--ink-50); max-width: 520px; margin-bottom: 36px; line-height: 1.8; }
+.hero-btns { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 48px; }
+.btn-primary {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: .9rem; font-weight: 600; color: #fff;
+  background: var(--accent); padding: 13px 24px; border-radius: var(--radius-sm);
+  box-shadow: 0 4px 20px rgba(37,99,235,.3);
+  transition: all .2s; cursor: pointer; border: none;
+}
+.btn-primary:hover { background: var(--accent-hover); transform: translateY(-2px); box-shadow: 0 8px 28px rgba(37,99,235,.35); }
+.btn-primary:active { transform: translateY(0); }
+.btn-secondary {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: .9rem; font-weight: 600; color: var(--accent);
+  background: #fff; padding: 13px 24px; border-radius: var(--radius-sm);
+  border: 1.5px solid var(--ink-10);
+  box-shadow: var(--shadow-sm);
+  transition: all .2s; cursor: pointer;
+}
+.btn-secondary:hover { border-color: var(--accent); background: var(--accent-light); transform: translateY(-2px); }
+.hero-stats { display: flex; gap: 32px; flex-wrap: wrap; }
+.hero-stat { }
+.hero-stat-n { font-size: 1.6rem; font-weight: 800; color: var(--ink); letter-spacing: -0.03em; }
+.hero-stat-l { font-size: .78rem; color: var(--ink-50); font-weight: 500; }
+
+/* Hero Card Panel */
+.hero-panel {
+  background: var(--bg-card);
+  border-radius: var(--radius-lg);
+  padding: 28px;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--ink-10);
+  position: relative;
+}
+.hero-panel-title { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-30); margin-bottom: 20px; }
+.hero-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+.hero-tag {
+  font-size: .8rem; font-weight: 600; padding: 6px 14px; border-radius: 99px;
+  transition: transform .2s;
+}
+.hero-tag:hover { transform: scale(1.04); }
+.ht-blue { background: var(--accent-light); color: var(--accent); }
+.ht-teal { background: var(--teal-light); color: var(--teal); }
+.ht-violet { background: var(--violet-light); color: var(--violet); }
+.ht-amber { background: var(--amber-light); color: var(--amber); }
+.ht-green { background: var(--green-light); color: var(--green); }
+.ht-rose { background: var(--rose-light); color: var(--rose); }
+
+.mini-compare { border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--ink-10); margin-bottom: 20px; }
+.mini-compare-row { display: grid; grid-template-columns: 1fr 1fr; }
+.mini-compare-head { display: grid; grid-template-columns: 1fr 1fr; background: var(--bg-alt); }
+.mini-compare-head div { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; padding: 8px 12px; color: var(--ink-50); }
+.mini-compare-row div { font-size: .78rem; padding: 8px 12px; border-top: 1px solid var(--ink-10); color: var(--ink-80); }
+.mini-compare-row div:first-child { color: var(--ink-50); text-decoration: line-through; }
+.mini-compare-row div:last-child { font-weight: 500; color: var(--accent); }
+
+.hero-insight {
+  background: linear-gradient(135deg, var(--accent-light), var(--violet-light));
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  font-size: .82rem; color: var(--ink-80); line-height: 1.6;
+}
+.hero-insight strong { color: var(--ink); }
+
+/* =============================================
+   Section: What is GEO
+============================================= */
+.def-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 28px;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--ink-10);
+  transition: transform .25s, box-shadow .25s;
+}
+.def-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+.def-icon { font-size: 2rem; margin-bottom: 14px; }
+.def-card h3 { margin-bottom: 10px; }
+.def-card p { font-size: .9rem; }
+
+.compare-table-wrap { overflow-x: auto; border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--ink-10); }
+.compare-table { width: 100%; border-collapse: collapse; min-width: 560px; background: var(--bg-card); }
+.compare-table thead { background: var(--ink); }
+.compare-table thead th { color: #fff; font-size: .8rem; font-weight: 600; text-align: left; padding: 14px 18px; letter-spacing: .04em; }
+.compare-table thead th:first-child { border-radius: var(--radius-sm) 0 0 0; }
+.compare-table thead th:last-child { border-radius: 0 var(--radius-sm) 0 0; }
+.compare-table tbody tr { border-bottom: 1px solid var(--ink-10); transition: background .15s; }
+.compare-table tbody tr:hover { background: var(--bg-alt); }
+.compare-table tbody tr:last-child { border-bottom: none; }
+.compare-table tbody td { padding: 14px 18px; font-size: .875rem; color: var(--ink-80); }
+.compare-table tbody td:first-child { font-weight: 600; color: var(--ink-50); font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; width: 130px; }
+.compare-table tbody td.old { color: var(--ink-50); }
+.compare-table tbody td.new { color: var(--accent); font-weight: 500; }
+
+.keyword-cards { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+.kw-card {
+  background: var(--bg-card);
+  border: 1px solid var(--ink-10);
+  border-radius: var(--radius-sm);
+  padding: 16px 20px;
+  display: flex; align-items: center; gap: 12px;
+  box-shadow: var(--shadow-sm);
+  transition: transform .2s, border-color .2s;
+}
+.kw-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+.kw-icon { font-size: 1.4rem; }
+.kw-name { font-weight: 600; font-size: .9rem; }
+.kw-desc { font-size: .78rem; color: var(--ink-50); }
+
+/* =============================================
+   Section: Why Important
+============================================= */
+.flow-diagram { display: flex; align-items: center; justify-content: center; gap: 0; flex-wrap: wrap; margin: 48px 0; }
+.flow-node {
+  text-align: center; padding: 20px 24px;
+  background: var(--bg-card); border-radius: var(--radius);
+  border: 1px solid var(--ink-10); box-shadow: var(--shadow-sm);
+  min-width: 130px; position: relative;
+}
+.flow-node-icon { font-size: 1.8rem; margin-bottom: 8px; }
+.flow-node-label { font-size: .78rem; font-weight: 600; color: var(--ink); }
+.flow-node-sub { font-size: .7rem; color: var(--ink-50); margin-top: 4px; }
+.flow-arrow { font-size: 1.4rem; color: var(--accent); margin: 0 8px; font-weight: 700; flex-shrink: 0; }
+
+.impact-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 24px;
+  border-left: 4px solid;
+  box-shadow: var(--shadow-sm);
+  transition: transform .2s, box-shadow .2s;
+}
+.impact-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+.impact-card.blue { border-left-color: var(--accent); }
+.impact-card.teal { border-left-color: var(--teal); }
+.impact-card.violet { border-left-color: var(--violet); }
+.impact-card.amber { border-left-color: var(--amber); }
+.impact-card h3 { font-size: 1rem; margin-bottom: 8px; }
+.impact-card p { font-size: .875rem; }
+
+/* =============================================
+   Section: 6 Concepts
+============================================= */
+.concept-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 28px;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--ink-10);
+  position: relative; overflow: hidden;
+  transition: transform .25s, box-shadow .25s;
+}
+.concept-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+.concept-num {
+  position: absolute; top: 16px; right: 20px;
+  font-size: 3.5rem; font-weight: 900; color: var(--ink-10);
+  line-height: 1; pointer-events: none;
+}
+.concept-badge {
+  font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+  padding: 4px 10px; border-radius: 99px; margin-bottom: 14px; display: inline-block;
+}
+.cb-blue { background: var(--accent-light); color: var(--accent); }
+.cb-teal { background: var(--teal-light); color: var(--teal); }
+.cb-violet { background: var(--violet-light); color: var(--violet); }
+.cb-amber { background: var(--amber-light); color: var(--amber); }
+.cb-green { background: var(--green-light); color: var(--green); }
+.cb-rose { background: var(--rose-light); color: var(--rose); }
+.concept-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 6px; }
+.concept-def { font-size: .85rem; font-weight: 600; color: var(--accent); margin-bottom: 10px; padding: 8px 12px; background: var(--accent-light); border-radius: 6px; }
+.concept-body { font-size: .875rem; color: var(--ink-80); margin-bottom: 12px; }
+.concept-eg { font-size: .82rem; color: var(--ink-50); background: var(--bg-alt); border-radius: 6px; padding: 10px 12px; }
+.concept-eg::before { content: '例如：'; font-weight: 600; color: var(--amber); }
+
+/* =============================================
+   Section: GEO vs SEO
+============================================= */
+.vs-conclusion {
+  background: linear-gradient(135deg, var(--ink) 0%, #1E3A5F 100%);
+  border-radius: var(--radius-lg); padding: 36px;
+  color: #fff; margin-top: 40px;
+  display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+}
+.vs-conclusion-text { font-size: 1.05rem; font-weight: 500; line-height: 1.7; flex: 1; min-width: 260px; }
+.vs-conclusion-text strong { color: #93C5FD; }
+
+/* =============================================
+   Section: Logic Steps
+============================================= */
+.logic-step {
+  display: grid; grid-template-columns: 72px 1fr;
+  gap: 28px; margin-bottom: 36px;
+  align-items: start;
+}
+.logic-num {
+  width: 64px; height: 64px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem; font-weight: 900; flex-shrink: 0;
+  box-shadow: var(--shadow);
+}
+.ln-blue { background: linear-gradient(135deg, #DBEAFE, #BFDBFE); color: var(--accent); }
+.ln-teal { background: linear-gradient(135deg, #CCFBF1, #99F6E4); color: var(--teal); }
+.ln-violet { background: linear-gradient(135deg, #EDE9FE, #DDD6FE); color: var(--violet); }
+.ln-amber { background: linear-gradient(135deg, #FEF3C7, #FDE68A); color: var(--amber); }
+.logic-content { }
+.logic-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 10px; }
+.logic-desc { font-size: .9rem; color: var(--ink-80); margin-bottom: 16px; }
+.logic-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.logic-box { border-radius: var(--radius-sm); padding: 14px 16px; }
+.logic-box-label { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
+.logic-box.err { background: var(--rose-light); }
+.logic-box.err .logic-box-label { color: var(--rose); }
+.logic-box.fix { background: var(--green-light); }
+.logic-box.fix .logic-box-label { color: var(--green); }
+.logic-box p { font-size: .82rem; color: var(--ink-80); }
+
+/* =============================================
+   Section: Content Types
+============================================= */
+.type-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--ink-10);
+  transition: transform .2s, box-shadow .2s, border-color .2s;
+}
+.type-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: var(--accent); }
+.type-icon { font-size: 1.6rem; margin-bottom: 12px; }
+.type-name { font-weight: 700; font-size: .95rem; margin-bottom: 6px; }
+.type-reason { font-size: .8rem; color: var(--ink-50); margin-bottom: 10px; }
+.type-tip { font-size: .8rem; color: var(--accent); font-weight: 500; margin-bottom: 10px; }
+.type-eg {
+  background: var(--bg-alt); border-radius: 6px; padding: 10px 12px;
+  font-size: .78rem; color: var(--ink-80); border-left: 3px solid var(--accent); font-style: italic;
+}
+
+/* =============================================
+   Section: 8 Principles
+============================================= */
+.principle-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 28px;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--ink-10);
+  margin-bottom: 20px;
+  transition: transform .2s;
+}
+.principle-card:hover { transform: translateY(-2px); }
+.principle-head { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.principle-n {
+  width: 40px; height: 40px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: .85rem; flex-shrink: 0;
+}
+.pn-1 { background: var(--accent-light); color: var(--accent); }
+.pn-2 { background: var(--teal-light); color: var(--teal); }
+.pn-3 { background: var(--violet-light); color: var(--violet); }
+.pn-4 { background: var(--amber-light); color: var(--amber); }
+.pn-5 { background: var(--green-light); color: var(--green); }
+.pn-6 { background: var(--rose-light); color: var(--rose); }
+.pn-7 { background: #FFF7ED; color: #EA580C; }
+.pn-8 { background: #F0F9FF; color: #0284C7; }
+.principle-title { font-weight: 700; font-size: 1rem; }
+.principle-desc { font-size: .875rem; color: var(--ink-80); margin-bottom: 16px; }
+.code-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.code-block { border-radius: var(--radius-sm); padding: 14px 16px; }
+.code-block-label { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px; }
+.code-block.bad { background: #FFF1F2; }
+.code-block.bad .code-block-label { color: var(--rose); }
+.code-block.good { background: var(--green-light); }
+.code-block.good .code-block-label { color: var(--green); }
+.code-block p { font-size: .82rem; color: var(--ink-80); font-style: italic; }
+.principle-action {
+  background: var(--accent-light); border-radius: var(--radius-sm); padding: 12px 16px;
+  font-size: .82rem; color: var(--accent); margin-top: 14px;
+}
+.principle-action::before { content: '✦ 立即执行：'; font-weight: 700; }
+
+/* =============================================
+   Section: 7-Step Roadmap
+============================================= */
+.roadmap { position: relative; padding-left: 48px; }
+.roadmap::before {
+  content: ''; position: absolute; left: 20px; top: 0; bottom: 0;
+  width: 2px; background: linear-gradient(to bottom, var(--accent), var(--violet));
+  border-radius: 1px;
+}
+.roadmap-step { position: relative; margin-bottom: 32px; }
+.roadmap-dot {
+  position: absolute; left: -38px; top: 4px;
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .8rem; font-weight: 800; color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--violet));
+  box-shadow: 0 4px 12px rgba(37,99,235,.3);
+}
+.roadmap-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 22px 24px;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--ink-10);
+  transition: border-color .2s, transform .2s;
+}
+.roadmap-card:hover { border-color: var(--accent); transform: translateX(4px); }
+.roadmap-card h3 { font-size: .95rem; font-weight: 700; margin-bottom: 8px; }
+.roadmap-card p { font-size: .85rem; }
+.roadmap-tip {
+  margin-top: 10px; padding: 8px 12px; background: var(--amber-light);
+  border-radius: 6px; font-size: .78rem; color: var(--amber);
+}
+.roadmap-tip::before { content: '💡 '; }
+
+/* =============================================
+   Section: Misconceptions
+============================================= */
+.misconception-item {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  border: 1px solid var(--ink-10);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden; margin-bottom: 12px;
+  transition: box-shadow .2s;
+}
+.misconception-item:hover { box-shadow: var(--shadow); }
+.misconception-toggle {
+  width: 100%; background: none; border: none; cursor: pointer;
+  padding: 18px 22px; display: flex; align-items: center; gap: 14px;
+  text-align: left; transition: background .15s;
+}
+.misconception-toggle:hover { background: var(--bg-alt); }
+.misconception-icon {
+  width: 32px; height: 32px; border-radius: 8px;
+  background: var(--rose-light); display: flex; align-items: center; justify-content: center;
+  font-size: .85rem; flex-shrink: 0; color: var(--rose); font-weight: 700;
+}
+.misconception-title { font-size: .9rem; font-weight: 600; color: var(--ink); flex: 1; }
+.misconception-caret { color: var(--ink-30); transition: transform .3s; font-size: .85rem; }
+.misconception-item.open .misconception-caret { transform: rotate(180deg); }
+.misconception-body {
+  max-height: 0; overflow: hidden;
+  transition: max-height .35s ease, padding .35s;
+}
+.misconception-item.open .misconception-body { max-height: 300px; }
+.misconception-inner { padding: 0 22px 20px; border-top: 1px solid var(--ink-10); padding-top: 16px; }
+.misconception-why { font-size: .875rem; color: var(--ink-80); margin-bottom: 12px; }
+.misconception-fix {
+  background: var(--green-light); border-radius: var(--radius-sm);
+  padding: 12px 14px; font-size: .82rem; color: var(--green);
+}
+.misconception-fix::before { content: '✅ 正确做法：'; font-weight: 700; }
+
+/* =============================================
+   Section: Checklist
+============================================= */
+.checklist-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.check-item {
+  display: flex; align-items: flex-start; gap: 12px;
+  background: var(--bg-card); border-radius: var(--radius-sm);
+  padding: 16px 18px; border: 1px solid var(--ink-10);
+  box-shadow: var(--shadow-sm); cursor: pointer;
+  transition: border-color .2s, background .2s, transform .15s;
+  user-select: none;
+}
+.check-item:hover { border-color: var(--accent); transform: translateY(-1px); }
+.check-item.checked { background: var(--green-light); border-color: var(--green); }
+.check-box {
+  width: 22px; height: 22px; border-radius: 6px;
+  border: 2px solid var(--ink-10); flex-shrink: 0; margin-top: 1px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all .2s;
+}
+.check-item.checked .check-box { background: var(--green); border-color: var(--green); color: #fff; }
+.check-box::after { content: '✓'; font-size: .8rem; font-weight: 700; opacity: 0; transform: scale(.5); transition: all .2s; }
+.check-item.checked .check-box::after { opacity: 1; transform: scale(1); }
+.check-text h4 { font-size: .875rem; font-weight: 600; margin-bottom: 3px; }
+.check-text p { font-size: .78rem; color: var(--ink-50); }
+.checklist-progress { margin-bottom: 24px; }
+.progress-label { display: flex; justify-content: space-between; font-size: .82rem; font-weight: 600; color: var(--ink-50); margin-bottom: 8px; }
+.progress-bar { height: 6px; background: var(--ink-10); border-radius: 3px; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--teal)); border-radius: 3px; width: 0%; transition: width .4s ease; }
+
+/* =============================================
+   Section: Learning Plan
+============================================= */
+.plan-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+.plan-day {
+  background: var(--bg-card); border-radius: var(--radius-sm);
+  padding: 14px 10px; text-align: center;
+  border: 1px solid var(--ink-10); box-shadow: var(--shadow-sm);
+  transition: transform .2s, border-color .2s;
+}
+.plan-day:hover { transform: translateY(-3px); border-color: var(--accent); }
+.plan-day-n { font-size: .68rem; font-weight: 700; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+.plan-day-task { font-size: .75rem; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
+.plan-day-detail { font-size: .68rem; color: var(--ink-50); line-height: 1.5; }
+
+.learn-tip {
+  background: linear-gradient(135deg, var(--accent-light), var(--teal-light));
+  border-radius: var(--radius); padding: 24px 28px; margin-top: 32px;
+  border: 1px solid rgba(37,99,235,.1);
+}
+.learn-tip h3 { margin-bottom: 12px; }
+.learn-tip-list { list-style: none; }
+.learn-tip-list li { font-size: .875rem; padding: 6px 0; color: var(--ink-80); display: flex; gap: 10px; }
+.learn-tip-list li::before { content: '→'; color: var(--accent); font-weight: 700; flex-shrink: 0; }
+
+/* =============================================
+   Section: Template
+============================================= */
+.template-box {
+  background: var(--ink);
+  color: #E2E8F0;
+  border-radius: var(--radius-lg);
+  padding: 36px;
+  font-family: "Courier New", Courier, monospace;
+  font-size: .85rem;
+  line-height: 1.9;
+  position: relative; overflow: hidden;
+}
+.template-box::before {
+  content: 'GEO CONTENT TEMPLATE';
+  position: absolute; top: 16px; right: 20px;
+  font-size: .65rem; font-weight: 700; letter-spacing: .12em;
+  color: rgba(255,255,255,.2); font-family: var(--font-sans);
+}
+.tmpl-comment { color: #4ADE80; }
+.tmpl-key { color: #60A5FA; font-weight: 600; }
+.tmpl-value { color: #FCD34D; }
+.tmpl-section { color: #C084FC; }
+
+/* =============================================
+   Section: Final CTA
+============================================= */
+#final {
+  background: linear-gradient(135deg, #0F172A 0%, #1E3A5F 50%, #0F172A 100%);
+  padding: 100px 0;
+  position: relative; overflow: hidden;
+}
+#final::before {
+  content: '';
+  position: absolute; top: -50%; left: -50%;
+  width: 200%; height: 200%;
+  background: radial-gradient(ellipse at 60% 50%, rgba(37,99,235,.12) 0%, transparent 60%);
+  pointer-events: none;
+}
+.final-title { font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 800; color: #fff; text-align: center; margin-bottom: 20px; letter-spacing: -0.03em; }
+.final-desc { font-size: 1rem; color: rgba(255,255,255,.6); text-align: center; max-width: 560px; margin: 0 auto 48px; line-height: 1.8; }
+.final-btns { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
+.btn-white { font-size: .95rem; font-weight: 700; padding: 15px 32px; border-radius: var(--radius-sm); background: #fff; color: var(--ink); transition: all .2s; cursor: pointer; border: none; }
+.btn-white:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(255,255,255,.2); }
+.btn-outline-white { font-size: .95rem; font-weight: 600; padding: 15px 32px; border-radius: var(--radius-sm); background: transparent; color: rgba(255,255,255,.8); border: 1.5px solid rgba(255,255,255,.25); transition: all .2s; cursor: pointer; }
+.btn-outline-white:hover { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.5); transform: translateY(-2px); }
+
+/* FAQ Final */
+.faq-list { max-width: 720px; margin: 0 auto; }
+.faq-item { border-bottom: 1px solid rgba(255,255,255,.08); }
+.faq-q { width: 100%; background: none; border: none; cursor: pointer; padding: 20px 0; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.faq-q-text { font-size: .92rem; font-weight: 600; color: rgba(255,255,255,.9); text-align: left; }
+.faq-q-icon { color: rgba(255,255,255,.4); font-size: 1.2rem; transition: transform .3s; flex-shrink: 0; }
+.faq-item.open .faq-q-icon { transform: rotate(45deg); }
+.faq-a { max-height: 0; overflow: hidden; transition: max-height .35s ease; }
+.faq-item.open .faq-a { max-height: 200px; }
+.faq-a-inner { padding-bottom: 20px; font-size: .875rem; color: rgba(255,255,255,.6); line-height: 1.8; }
+
+/* =============================================
+   Footer
+============================================= */
+footer {
+  background: var(--ink); color: rgba(255,255,255,.4);
+  text-align: center; padding: 32px; font-size: .8rem;
+}
+
+/* =============================================
+   Info Box Types
+============================================= */
+.info-box {
+  border-radius: var(--radius-sm); padding: 16px 20px; margin: 16px 0;
+  border-left: 4px solid; display: flex; gap: 12px;
+}
+.info-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+.info-box.note { background: var(--accent-light); border-color: var(--accent); }
+.info-box.warn { background: var(--amber-light); border-color: var(--amber); }
+.info-box.tip { background: var(--teal-light); border-color: var(--teal); }
+.info-box.example { background: var(--violet-light); border-color: var(--violet); }
+.info-box p { font-size: .875rem; }
+
+/* =============================================
+   Responsive
+============================================= */
+@media (max-width: 900px) {
+  .hero-grid { grid-template-columns: 1fr; }
+  .hero-panel { display: none; }
+  .grid-3 { grid-template-columns: 1fr 1fr; }
+  .plan-week { grid-template-columns: repeat(4, 1fr); }
+  .nav-links { display: none; }
+  .nav-toggle { display: block; }
+  #mobile-menu {
+    position: fixed; top: var(--nav-h); left: 0; right: 0; bottom: 0;
+    background: var(--bg-card); z-index: 999; padding: 24px;
+    display: none; flex-direction: column; gap: 8px;
+    overflow-y: auto; border-top: 1px solid var(--ink-10);
+  }
+  #mobile-menu.open { display: flex; }
+  #mobile-menu a { font-size: 1rem; font-weight: 500; color: var(--ink); padding: 12px 16px; border-radius: 8px; }
+  #mobile-menu a:hover { background: var(--bg-alt); }
+  .code-compare, .logic-row { grid-template-columns: 1fr; }
+  .checklist-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .section { padding: 60px 0; }
+  .grid-2 { grid-template-columns: 1fr; }
+  .grid-3 { grid-template-columns: 1fr; }
+  .grid-4 { grid-template-columns: 1fr 1fr; }
+  .flow-diagram { gap: 0; }
+  .flow-arrow { display: none; }
+  .flow-node { min-width: 0; width: 100%; margin-bottom: 8px; }
+  .plan-week { grid-template-columns: repeat(2, 1fr); }
+  .hero-stats { gap: 20px; }
+  .compare-table tbody td:first-child { width: 90px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Navigation -->
+<nav id="nav">
+  <div class="container">
+    <div class="nav-inner">
+      <div class="nav-logo">GEO<span>指南</span></div>
+      <div class="nav-links">
+        <a href="#what">GEO是什么</a>
+        <a href="#why">为何重要</a>
+        <a href="#concepts">基础概念</a>
+        <a href="#logic">底层逻辑</a>
+        <a href="#practice">实操方法</a>
+        <a href="#roadmap">入门路线</a>
+        <a href="#checklist">自查清单</a>
+      </div>
+      <a href="#concepts" class="nav-cta">开始学习</a>
+      <div class="nav-toggle" id="navToggle" aria-label="菜单">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Mobile Menu -->
+<div id="mobile-menu">
+  <a href="#what">GEO是什么</a>
+  <a href="#why">为何重要</a>
+  <a href="#concepts">6个基础概念</a>
+  <a href="#geo-seo">GEO vs SEO</a>
+  <a href="#logic">底层逻辑</a>
+  <a href="#content-types">内容类型</a>
+  <a href="#practice">实操方法论</a>
+  <a href="#roadmap">7步路线图</a>
+  <a href="#misconceptions">常见误区</a>
+  <a href="#checklist">自查清单</a>
+  <a href="#plan">学习计划</a>
+</div>
+
+<!-- ============================================================
+     HERO
+============================================================ -->
+<section id="hero">
+  <div class="container">
+    <div class="hero-grid">
+      <div class="reveal">
+        <div class="hero-badge">2025年最值得学习的内容技能</div>
+        <h1 class="hero-title">从 0 到 1<br>入门 <span class="highlight">GEO</span></h1>
+        <p class="hero-desc">AI 搜索已经改变了人们获取信息的方式。本指南将带你系统理解生成式引擎优化（GEO）——不堆术语、不绕弯，教你写出真正能被 AI 理解、引用、推荐的内容。</p>
+        <div class="hero-btns">
+          <a href="#what" class="btn-primary">▶ 3分钟看懂 GEO</a>
+          <a href="#concepts" id="startBtn" class="btn-secondary">开始系统学习 →</a>
+        </div>
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <div class="hero-stat-n">13</div>
+            <div class="hero-stat-l">系统学习模块</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-n">8</div>
+            <div class="hero-stat-l">实操核心原则</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-n">7天</div>
+            <div class="hero-stat-l">入门练习计划</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-n">0</div>
+            <div class="hero-stat-l">基础要求</div>
+          </div>
+        </div>
+      </div>
+      <div class="hero-panel reveal reveal-delay-2">
+        <div class="hero-panel-title">GEO 核心关键词</div>
+        <div class="hero-tags">
+          <span class="hero-tag ht-blue">AI搜索引擎</span>
+          <span class="hero-tag ht-teal">答案引擎</span>
+          <span class="hero-tag ht-violet">内容可引用性</span>
+          <span class="hero-tag ht-amber">结构化表达</span>
+          <span class="hero-tag ht-green">内容可信度</span>
+          <span class="hero-tag ht-rose">用户问题导向</span>
+          <span class="hero-tag ht-blue">语义理解</span>
+          <span class="hero-tag ht-teal">知识密度</span>
+          <span class="hero-tag ht-violet">ChatGPT</span>
+          <span class="hero-tag ht-amber">Perplexity</span>
+        </div>
+        <div class="mini-compare">
+          <div class="mini-compare-head">
+            <div>传统 SEO 思维</div>
+            <div>GEO 思维</div>
+          </div>
+          <div class="mini-compare-row">
+            <div>排名第一位置</div>
+            <div>被 AI 引用为来源</div>
+          </div>
+          <div class="mini-compare-row">
+            <div>堆关键词密度</div>
+            <div>直接回答用户问题</div>
+          </div>
+          <div class="mini-compare-row">
+            <div>吸引蜘蛛爬取</div>
+            <div>让 AI 读懂并信任</div>
+          </div>
+          <div class="mini-compare-row">
+            <div>点击率优化</div>
+            <div>答案被采纳率优化</div>
+          </div>
+        </div>
+        <div class="hero-insight">
+          <strong>核心转变：</strong>搜索从"找链接"变成了"找答案"。现在的问题不是"怎么排到第一页"，而是"怎么成为 AI 给出答案时的信息来源"。
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     WHAT IS GEO
+============================================================ -->
+<section id="what" class="section">
+  <div class="container">
+    <div class="reveal">
+      <span class="section-label">01 · GEO 是什么</span>
+      <h2 class="section-title">生成式引擎优化，一句话说清楚</h2>
+      <p class="section-desc">不用背定义，先理解它在解决什么问题。</p>
+    </div>
+
+    <div class="grid-2 reveal">
+      <div class="def-card">
+        <div class="def-icon">🤖</div>
+        <h3>GEO 的全称</h3>
+        <p><strong>GEO = Generative Engine Optimization（生成式引擎优化）</strong></p>
+        <br>
+        <p>简单说：当 ChatGPT、Perplexity、Google AI Overview 这类 AI 搜索在回答用户问题时，你的内容能不能被它们理解、采用、引用、推荐出去——优化这件事，就叫 GEO。</p>
+      </div>
+      <div class="def-card">
+        <div class="def-icon">🎯</div>
+        <h3>GEO 的核心目标</h3>
+        <p>让你的内容对 AI 来说：</p>
+        <br>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
+          <li style="display:flex;gap:10px;font-size:.9rem;color:var(--ink-80)"><span style="color:var(--teal);font-weight:700">✔</span><span><strong>可理解</strong> — AI 能准确读懂你在说什么</span></li>
+          <li style="display:flex;gap:10px;font-size:.9rem;color:var(--ink-80)"><span style="color:var(--teal);font-weight:700">✔</span><span><strong>可引用</strong> — AI 认为你的信息值得作为来源</span></li>
+          <li style="display:flex;gap:10px;font-size:.9rem;color:var(--ink-80)"><span style="color:var(--teal);font-weight:700">✔</span><span><strong>可信</strong> — AI 判断你的内容是可靠的</span></li>
+          <li style="display:flex;gap:10px;font-size:.9rem;color:var(--ink-80)"><span style="color:var(--teal);font-weight:700">✔</span><span><strong>可总结</strong> — AI 能高效提取你的核心信息</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="info-box note reveal" style="margin:32px 0">
+      <span class="info-icon">💡</span>
+      <p>一个比喻：传统 SEO 像是让自己的书在图书馆的检索系统里排前面；GEO 更像是让自己的书被图书馆的智能推荐员主动拿出来回答读者的问题。两件事都有价值，但逻辑完全不同。</p>
+    </div>
+
+    <div class="reveal">
+      <h3 style="margin-bottom:20px">传统 SEO vs GEO：核心差异一览</h3>
+      <div class="compare-table-wrap">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>维度</th>
+              <th>传统 SEO</th>
+              <th>GEO（生成式引擎优化）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>目标</td><td class="old">在搜索结果页面排名靠前</td><td class="new">成为 AI 生成答案的信息来源</td></tr>
+            <tr><td>受众</td><td class="old">搜索引擎的蜘蛛/爬虫</td><td class="new">AI 语言模型的理解系统</td></tr>
+            <tr><td>内容形态</td><td class="old">关键词密度优化的文章</td><td class="new">结构清晰、信息密度高的内容</td></tr>
+            <tr><td>用户行为</td><td class="old">用户点击链接，自己阅读</td><td class="new">用户直接得到 AI 整合的答案</td></tr>
+            <tr><td>排名逻辑</td><td class="old">外链、点击率、停留时间</td><td class="new">内容可信度、语义匹配、结构清晰</td></tr>
+            <tr><td>优化重点</td><td class="old">标题标签、关键词布局</td><td class="new">直接回答问题、信息可摘取性</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="keyword-cards reveal">
+      <div class="kw-card">
+        <span class="kw-icon">🧠</span>
+        <div><div class="kw-name">可理解</div><div class="kw-desc">AI 能准确解析你的意思</div></div>
+      </div>
+      <div class="kw-card">
+        <span class="kw-icon">📌</span>
+        <div><div class="kw-name">可引用</div><div class="kw-desc">内容值得被作为答案来源</div></div>
+      </div>
+      <div class="kw-card">
+        <span class="kw-icon">🔒</span>
+        <div><div class="kw-name">可信</div><div class="kw-desc">信息准确、有依据</div></div>
+      </div>
+      <div class="kw-card">
+        <span class="kw-icon">🏗️</span>
+        <div><div class="kw-name">结构化</div><div class="kw-desc">层次清晰、便于提取</div></div>
+      </div>
+      <div class="kw-card">
+        <span class="kw-icon">📦</span>
+        <div><div class="kw-name">可总结</div><div class="kw-desc">AI 能高效提炼核心</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     WHY IMPORTANT
+============================================================ -->
+<section id="why" class="section section-alt">
+  <div class="container">
+    <div class="reveal">
+      <span class="section-label">02 · 为什么重要</span>
+      <h2 class="section-title">搜索行为正在发生根本性转变</h2>
+      <p class="section-desc">不是趋势预测，是正在发生的事实。</p>
+    </div>
+
+    <div class="flow-diagram reveal">
+      <div class="flow-node">
+        <div class="flow-node-icon">👤</div>
+        <div class="flow-node-label">用户提问</div>
+        <div class="flow-node-sub">"什么是最好的..."</div>
+      </div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-node" style="border-color:var(--accent)">
+        <div class="flow-node-icon">🤖</div>
+        <div class="flow-node-label">AI 整合信息</div>
+        <div class="flow-node-sub">扫描数百个来源</div>
+      </div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-node" style="border-color:var(--teal)">
+        <div class="flow-node-icon">💬</div>
+        <div class="flow-node-label">输出答案</div>
+        <div class="flow-node-sub">直接生成完整回答</div>
+      </div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-node" style="background:linear-gradient(135deg,var(--accent-light),var(--teal-light))">
+        <div class="flow-node-icon">📎</div>
+        <div class="flow-node-label">来源被引用</div>
+        <div class="flow-node-sub">你的内容出现在这里</div>
+      </div>
+    </div>
+
+    <div class="info-box warn reveal">
+      <span class="info-icon">⚠️</span>
+      <div>
+        <p><strong>关键变化：</strong>用户提问后不再"点击链接去看"，而是直接从 AI 给出的答案里获取信息。如果你的内容不能被 AI 理解和采用，它就不存在于这个环节。传统 SEO 的排名优势在这里大幅缩水。</p>
+      </div>
+    </div>
+
+    <div class="grid-2 reveal" style="margin-top:40px">
+      <div class="impact-card blue">
+        <h3>📝 内容创作者</h3>
+        <p>你花时间写的内容，可能因为结构不清晰、语义模糊，而被 AI 忽略。学会 GEO，你的内容才有机会真正出现在 AI 答案里，覆盖更广的受众。</p>
+      </div>
+      <div class="impact-card teal">
+        <h3>🏢 品牌与企业</h3>
+        <p>越来越多的用户直接问 AI"哪个品牌更好"、"XX 怎么选"。如果你的品牌内容没有 GEO 意识，竞争对手的信息就会填补这个空缺。</p>
+      </div>
+      <div class="impact-card violet">
+        <h3>🌐 网站运营者</h3>
+        <p>AI Overview 出现后，很多传统搜索流量开始下降。GEO 不是为了取代 SEO，而是让你在新的流量入口保持竞争力。</p>
+      </div>
+      <div class="impact-card amber">
+        <h3>👨‍💼 个人从业者</h3>
+        <p>无论是律师、医生、顾问还是自由职业者，被 AI 推荐和引用意味着免费的权威背书。GEO 是建立 AI 时代个人品牌的关键技能。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     6 CONCEPTS
+============================================================ -->
+<section id="concepts" class="section">
+  <div class="container">
+    <div class="reveal">
+      <span class="section-label">03 · 基础概念</span>
+      <h2 class="section-title">6 个你必须先理解的核心概念</h2>
+      <p class="section-desc">先把这些概念搞清楚，后面所有内容都会豁然开朗。</p>
+    </div>
+
+    <div class="grid-2 reveal">
+      <!-- Concept 1 -->
+      <div class="concept-card">
+        <span class="concept-num">01</span>
+        <span class="concept-badge cb-blue">基础概念 · 必读</span>
+        <div class="concept-title">🤖 生成式引擎是什么</div>
+        <div class="concept-def">能根据你的问题，主动生成回答的 AI 搜索系统</div>
+        <div class="concept-body">不同于传统搜索引擎只是"展示链接列表"，生成式引擎（如 ChatGPT、Perplexity、Google AI Overview）会主动理解你的问题，综合多个来源的信息，然后用自然语言直接给你一个完整答案。它不是帮你找资料，而是帮你消化资料之后直接给结论。</div>
+        <div class="concept-eg">你问"投影仪和电视哪个更适合家用"，传统搜索给你10个链接，生成式引擎直接给你一个对比分析加推荐结论。</div>
+      </div>
+      <!-- Concept 2 -->
+      <div class="concept-card">
+        <span class="concept-num">02</span>
+        <span class="concept-badge cb-teal">基础概念 · 必读</span>
+        <div class="concept-title">🔍 AI 为什么会"选择"某些内容</div>
+        <div class="concept-def">AI 倾向于选择：语义相关、结构清晰、信息可摘取的内容</div>
+        <div class="concept-body">AI 在生成答案时会扫描大量网页，但不是所有内容都会被采用。它优先选择：①与问题语义高度匹配的内容；②结构化、层级清晰、容易提取关键信息的内容；③有可信度信号（来源、数据、专业表述）的内容。那些语义模糊、结构混乱、像在自言自语的内容，往往直接被跳过。</div>
+        <div class="concept-eg">同样在讲"咖啡的健康影响"，一篇用标题分层、有结论句、有数据引用的文章，远比一大段流水账更容易被 AI 引用。</div>
+      </div>
+      <!-- Concept 3 -->
+      <div class="concept-card">
+        <span class="concept-num">03</span>
+        <span class="concept-badge cb-violet">基础概念 · 必读</span>
+        <div class="concept-title">📎 什么是内容可引用性</div>
+        <div class="concept-def">你的内容是否具备"被单独截取后仍然完整有意义"的特质</div>
+        <div class="concept-body">可引用性是 GEO 的核心概念之一。AI 在引用时通常只摘取内容的某个片段，如果你的每个段落或句子都能独立表达一个完整的观点（而不是上下文高度依赖），它就更容易被选中。可引用性差的内容，往往靠"接上下文才能理解"，AI 无法单独提取使用。</div>
+        <div class="concept-eg">差："这个方法在某些情况下可能有一定效果，但需要具体情况具体分析。"  好："番茄工作法的核心是：25分钟专注+5分钟休息，循环四次后休息15分钟。"</div>
+      </div>
+      <!-- Concept 4 -->
+      <div class="concept-card">
+        <span class="concept-num">04</span>
+        <span class="concept-badge cb-amber">基础概念 · 必读</span>
+        <div class="concept-title">🏗️ 什么是结构化表达</div>
+        <div class="concept-def">用清晰的层级和格式让信息"一眼就能找到位置"</div>
+        <div class="concept-body">结构化表达不是要你写得像说明书，而是让内容的组织方式对 AI 和人都友好。常见形式包括：清晰的标题层级（H1/H2/H3）、有编号的步骤列表、前置结论+后置展开、对比表格、定义格式等。AI 在处理结构化内容时，能更精准地定位"哪一段回答了哪类问题"。</div>
+        <div class="concept-eg">同样讲"如何开始健身"：非结构化版本是一大段文字混着说；结构化版本是"第一步：明确目标 → 第二步：选择项目 → 第三步：制定计划"。后者对 AI 更友好。</div>
+      </div>
+      <!-- Concept 5 -->
+      <div class="concept-card">
+        <span class="concept-num">05</span>
+        <span class="concept-badge cb-green">基础概念 · 必读</span>
+        <div class="concept-title">🔒 什么是内容可信度</div>
+        <div class="concept-def">AI 判断你的信息是否"值得相信"的综合信号集合</div>
+        <div class="concept-body">可信度是 AI 决定是否引用你的重要因素。它不仅仅是"写得对"，而是通过多种信号综合判断：是否有明确的数据来源？是否有具体数字而非模糊表述？作者是否有可识别的专业背景？内容是否在某个领域保持一致性？是否能被其他权威来源印证？可信度低的内容，即使写得很好，也可能被 AI 降低采用优先级。</div>
+        <div class="concept-eg">低可信度："很多专家认为睡眠很重要，建议每天多睡一点。"  高可信度："根据美国睡眠医学学会的建议，成年人每晚需要7-9小时睡眠，不足6小时与代谢疾病风险增加相关。"</div>
+      </div>
+      <!-- Concept 6 -->
+      <div class="concept-card">
+        <span class="concept-num">06</span>
+        <span class="concept-badge cb-rose">基础概念 · 必读</span>
+        <div class="concept-title">❓ 什么是用户问题导向写作</div>
+        <div class="concept-def">以用户真实会问的问题为中心，组织整篇内容的写作思路</div>
+        <div class="concept-body">传统写作常常从"我有什么想讲"出发，GEO 写作则从"用户会问什么问题"出发，然后直接、完整地回答它。这种导向意味着：你的标题往往就是一个问题，你的每个段落都在解答某个具体疑问，你的内容结构跟随用户认知路径而不是作者逻辑。AI 搜索的本质就是在回答问题，问题导向的内容天然与 AI 的工作方式契合。</div>
+        <div class="concept-eg">非问题导向标题："关于睡眠的全面讨论"  问题导向标题："睡前做什么能让睡眠质量更好？（附5个经过验证的方法）"</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     GEO vs SEO
+============================================================ -->
+<section id="geo-seo" class="section section-alt">
+  <div class="container">
+    <div class="reveal">
+      <span class="section-label">04 · GEO 与 SEO 的关系</span>
+      <h2 class="section-title">GEO 不是 SEO 的替代品，而是升级补丁</h2>
+      <p class="section-desc">理解这个关系，避免"非此即彼"的误区。</p>
+    </div>
+
+    <div class="reveal">
+      <div class="compare-table-wrap">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>对比维度</th>
+              <th>传统 SEO</th>
+              <th>GEO（生成式引擎优化）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>核心目标</td><td class="old">在 Google 关键词搜索结果中排名靠前</td><td class="new">成为 AI 生成答案时引用的权威来源</td></tr>
+            <tr><td>内容形态</td><td class="old">围绕关键词密度、元标签优化的文章</td><td class="new">以问题为中心、结构清晰、信息密集的内容</td></tr>
+            <tr><td>排名逻辑</td><td class="old">外链数量、域名权重、页面速度、点击率</td><td class="new">语义相关性、内容可信度、信息可摘取性</td></tr>
+            <tr><td>用户行为</td><td class="old">看到链接 → 点击 → 阅读全文</td><td class="new">提问 → 得到 AI 整合答案 → 可能点击来源</td></tr>
+            <tr><td>优化重点</td><td class="old">标题标签、关键词位置、内部链接</td><td class="new">直接回答问题、清晰结构、高可信度信号</td></tr>
+            <tr><td>衡量标准</td><td class="old">排名、点击率、流量数据</td><td class="new">引用频率、答案中的出现位置、覆盖问题数</td></tr>
+            <tr><td>内容长度</td><td class="old">倾向于长内容（2000字+）以覆盖更多关键词</td><td class="new">以充分回答问题为准，1段到1万字都可以</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="vs-conclusion reveal">
+      <div style="font-size:2.5rem">🔗</div>
+      <div class="vs-conclusion-text">
+        正确的认知是：<strong>先有信息质量，再谈搜索曝光，再谈被 AI 采用。</strong>GEO 和 SEO 并不矛盾，很多 GEO 优化（结构清晰、可信度高、回答真实问题）同时也对传统 SEO 有正向帮助。对大多数内容创作者来说，GEO 是在已有 SEO 基础上的升级，而不是推倒重来。
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     LOGIC
+============================================================ -->
+<section id="logic" class="section">
+  <div class="container">
+    <div class="reveal">
+      <span class="section-label">05 · GEO 底层逻辑</span>
+      <h2 class="section-title">AI 决定是否引用你的内容，分 4 个步骤</h2>
+      <p class="section-desc">理解 AI 的"决策链路"，你就知道该从哪里优化。</p>
+    </div>
+
+    <!-- Step 1 -->
+    <div class="logic-step reveal">
+      <div class="logic-num ln-blue">1</div>
+      <div class="logic-content">
+        <div class="logic-title">第一步：AI 先"读懂"你的内容</div>
+        <div class="logic-desc">AI 会分析你的内容，判断它在语义层面讲的是什么，与什么话题相关，能回答什么类型的问题。如果内容语义模糊、主题混乱或表达绕弯，AI 可能无法准确理解你在说什么，直接跳过。</div>
+        <div class="logic-row">
+          <div class="logic-box err">
+            <div class="logic-box-label">❌ 常见错误</div>
+            <p>一篇文章同时讲了健康、旅游、职场，没有清晰主题；大量使用"在某种程度上""也许可以认为"等模糊表述；标题和内容不一致。</p>
+          </div>
+          <div class="logic-box fix">
+            <div class="logic-box-label">✅ 优化建议</div>
+            <p>一篇内容聚焦一个明确主题；开头段直接说明"这篇内容讲什么、解决什么问题"；使用准确的定义和专业但清晰的语言。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 2 -->
+    <div class="logic-step reveal">
+      <div class="logic-num ln-teal">2</div>
+      <div class="logic-content">
+        <div class="logic-title">第二步：AI 判断你的内容是否可信</div>
+        <div class="logic-desc">AI 会扫描多种可信度信号：是否有具体数据？是否引用了可识别的来源？是否有作者信息？表述是否精确？内容是否与其他权威来源一致？可信度低的内容，AI 会降低采用优先级，即使内容表述得很流畅。</div>
+        <div class="logic-row">
+          <div class="logic-box err">
+            <div class="logic-box-label">❌ 常见错误</div>
+            <p>大量使用"据说""普遍认为""很多人都知道"等无来源表述；给出数字但不说数据来源；全文没有任何具体信息，都是观点堆砌。</p>
+          </div>
+          <div class="logic-box fix">
+            <div class="logic-box-label">✅ 优化建议</div>
+            <p>尽量给出具体数字和数据来源；声明作者专业背景或内容依据；使用精确表述替代模糊说法；在可验证的事实上建立论述。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="logic-step reveal">
+      <div class="logic-num ln-violet">3</div>
+      <div class="logic-content">
+        <div class="logic-title">第三步：AI 判断你的内容是否足够直接</div>
+        <div class="logic-desc">AI 在寻找能直接回答问题的内容块。它不会帮你整理分散的线索，而是在寻找"直接可用的答案"。如果你的内容需要读者自己拼凑推断，AI 的提取效率就会很低。</div>
+        <div class="logic-row">
+          <div class="logic-box err">
+            <div class="logic-box-label">❌ 常见错误</div>
+            <p>结论埋在文章最后，前面全是铺垫；回答问题时先说一堆历史背景；用大量修辞和感情词，信息密度极低。</p>
+          </div>
+          <div class="logic-box fix">
+            <div class="logic-box-label">✅ 优化建议</div>
+            <p>先给结论，再给论据；每个段落的第一句就是核心观点；减少"情绪化铺垫"，增加可直接摘取的信息块。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 4 -->
+    <div class="logic-step reveal">
+      <div class="logic-num ln-amber">4</div>
+      <div class="logic-content">
+        <div class="logic-title">第四步：AI 决定是否引用、总结或推荐</div>
+        <div class="logic-desc">经过前三步筛选，AI 会评估你的内容与当前问题的"匹配程度"——语义相关性是最关键的单一因素（相关研究显示，语义相关性与被引用可能性的相关系数高达 r=0.43）。除此之外，内容的唯一信息价值、权威度信号也会影响最终决策。</div>
+        <div class="logic-row">
+          <div class="logic-box err">
+            <div class="logic-box-label">❌ 常见错误</div>
+            <p>内容与热门问题表面相关但实质跑偏；提供的信息其他来源都有，没有独特价值；内容太泛，没有针对某个具体问题的直接答案。</p>
+          </div>
+          <div class="logic-box fix">
+            <div class="logic-box-label">✅ 优化建议</div>
+            <p>围绕一个具体问题深入回答，而不是泛泛而谈；在某个细分领域提供独特的角度或数据；让你的内容在"某类问题上"有不可替代性。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     CONTENT TYPES
+============================================================ -->
+<section id="content-types" class="section section-alt">
+  <div class="container">
+    <div class="reveal">
+      <span class="section-label">06 · 内容类型</span>
+      <h2 class="section-title">这 7 类内容最容易被 GEO 友好对待</h2>
+      <p class="section-desc">不是所有内容格式都对 AI 同等友好。了解这些类型，让你的写作选择有依据。</p>
+    </div>
+    <div class="grid-3 reveal">
+      <div class="type-card">
+        <div class="type-icon">📖</div>
+        <div class="type-name">定义型内容</div>
+        <div class="type-reason">AI 热爱定义：当用户问"什么是X"时，能给出清晰定义的页面优先被引用。</div>
+        <div class="type-tip">写法提示：先给一句话定义，再展开解释，最后给例子。</div>
+        <div class="type-eg">GEO（生成式引擎优化）是指针对 AI 搜索引擎的内容优化策略，目标是让内容被 AI 理解和引用。</div>
+      </div>
+      <div class="type-card">
+        <div class="type-icon">📚</div>
+        <div class="type-name">教程型内容</div>
+        <div class="type-reason">步骤清晰的教程直接满足"怎么做"类问题，AI 可以按步骤引用，极易被采纳。</div>
+        <div class="type-tip">写法提示：严格编号，每步独立，动词开头，可执行。</div>
+        <div class="type-eg">第1步：注册账号（2分钟）。第2步：填写基本信息。第3步：上传头像和简介。</div>
+      </div>
+      <div class="type-card">
+        <div class="type-icon">⚖️</div>
+        <div class="type-name">对比型内容</div>
+        <div class="type-reason">用户大量提问"A vs B"，AI 偏好结构化对比内容，尤其是表格形式。</div>
+        <div class="type-tip">写法提示：用表格，维度一致，结论明确，不模糊骑墙。</div>
+        <div class="type-eg">Notion vs Obsidian：前者适合团队协作，后者适合个人知识管理和本地存储需求。</div>
+      </div>
+      <div class="type-card">
+        <div class="type-icon">✅</div>
+        <div class="type-name">清单型内容</div>
+        <div class="type-reason">清单结构天然可摘取，AI 可直接列出或引用其中几项，引用门槛极低。</div>
+        <div class="type-tip">写法提示：每条独立完整，数量适中（5-12条），排序有逻辑。</div>
+        <div class="type-eg">提高专注力的5个方法：①关闭通知 ②番茄工作法 ③环境整理 ④单任务原则 ⑤固定时间表</div>
+      </div>
+      <div class="type-card">
+        <div class="type-icon">❓</div>
+        <div class="type-name">FAQ 型内容</div>
+        <div class="type-reason">问答格式与 AI 搜索问答模式天然匹配，但要注意每个答案必须完整独立。</div>
+        <div class="type-tip">写法提示：问题要真实具体，答案一看就懂，不依赖上下文。</div>
+        <div class="type-eg">Q：GEO 需要技术背景吗？A：不需要。GEO 的核心是内容写作思维，不涉及编程或技术操作。</div>
+      </div>
+      <div class="type-card">
+        <div class="type-icon">🔬</div>
+        <div class="type-name">案例型内容</div>
+        <div class="type-reason">真实案例提供可验证的信息密度，AI 在回答需要"实例证明"的问题时优先引用。</div>
+        <div class="type-tip">写法提示：给出具体背景、行动、结果，数据越具体越好。</div>
+        <div class="type-eg">某 SaaS 品牌通过将产品页面改为问答结构，3个月后在 Perplexity 被引用频率提升 40%。</div>
+      </div>
+      <div class="type-card" style="grid-column: 1 / -1; max-width:360px">
+        <div class="type-icon">🪜</div>
+        <div class="type-name">步骤拆解型内容</div>
+        <div class="type-reason">将复杂事物拆解为有序步骤，AI 可以针对"第X步是什么"类问题精准引用某一块。</div>
+        <div class="type-tip">写法提示：步骤不超过10个，每步有行动词和预期结果。</div>
+        <div class="type-eg">GEO 内容优化分3步：①确定用户真实问题 ②改写内容结构（先结论后展开）③补充可信度信号（数据来源）</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     PRACTICE - 8 PRINCIPLES
+============================================================ -->
+<section id="practice" class="section">
+  <div class="container">
+    <div class="reveal">
+      <span class="section-label">07 · 实操方法论</span>
+      <h2 class="section-title">GEO 内容写作的 8 个核心原则</h2>
+      <p class="section-desc">每个原则都附有错误/正确写法对比，可直接用于改写自己的内容。</p>
+    </div>
+
+    <!-- Principle 1 -->
+    <div class="principle-card reveal">
+      <div class="principle-head">
+        <div class="principle-n pn-1">01</div>
+        <div class="principle-title">围绕真实问题写内容</div>
+      </div>
+      <div class="principle-desc">不要从"我想讲什么"出发，而要先想"用户会怎么提问"。你的整篇内容应该是一个真实问题的完整答案，而不是一个主题的泛泛介绍。</div>
+      <div class="code-compare">
+        <div class="code-block bad"><div class="code-block-label">❌ 错误写法</div><p>《睡眠健康全面指南》——一篇讲了睡眠的历史、影响因素、改善方法、睡眠周期等等，什么都有，但什么问题都没有直接回答。</p></div>
+        <div class="code-block good"><div class="code-block-label">✅ 正确写法</div><p>《睡前2小时做什么才能快速入睡？——5个经过研究验证的方法》——明确的问题，明确的承诺，内容聚焦回答这一个问题。</p></div>
+      </div>
+      <div class="principle-action">收集你目标用户实际会问的10个问题，以这些问题为题，每篇文章聚焦回答1个问题。</div>
+    </div>
+
+    <!-- Principle 2 -->
+    <div class="principle-card reveal">
+      <div class="principle-head">
+        <div class="principle-n pn-2">02</div>
+        <div class="principle-title">先给结论，再做展开</div>
+      </div>
+      <div class="principle-desc">这是 GEO 写作最重要的习惯之一。AI 在扫描内容时会先看段落首句，如果核心信息在首句就能提取到，被引用概率大幅提升。不要让读者（和 AI）等到最后才看到答案。</div>
+      <div class="code-compare">
+        <div class="code-block bad"><div class="code-block-label">❌ 错误写法</div><p>咖啡是一种广受欢迎的饮品，自古以来就有悠久历史……经过大量研究……综合以上因素来看，每天适量喝咖啡对健康是有益的。</p></div>
+        <div class="code-block good"><div class="code-block-label">✅ 正确写法</div><p>每天喝1-3杯咖啡对大多数健康成年人有益，可降低2型糖尿病风险约25%（哈佛公共卫生学院，2023）。以下是主要机制……</p></div>
+      </div>
+      <div class="principle-action">检查你写的每段话：第一句能否独立作为答案？如果不能，尝试把结论前移到段落第一句。</div>
+    </div>
+
+    <!-- Principle 3 -->
+    <div class="principle-card reveal">
+      <div class="principle-head">
+        <div class="principle-n pn-3">03</div>
+        <div class="principle-title">使用清晰标题与层级结构</div>
+      </div>
+      <div class="principle-desc">标题不只是视觉分隔，它是告诉 AI"接下来这一段在回答什么子问题"的信号。好的标题体系让 AI 能精准定位"哪一段解决哪类问题"，从而提高被针对性引用的概率。</div>
+      <div class="code-compare">
+        <div class="code-block bad"><div class="code-block-label">❌ 错误写法</div><p>H2："关于这个话题的更多信息" / H2："继续阅读" / H2："总结" — 这类标题对 AI 没有任何信息价值。</p></div>
+        <div class="code-block good"><div class="code-block-label">✅ 正确写法</div><p>H2："番茄工作法是什么" → H2："番茄工作法的5个核心步骤" → H2："番茄工作法与时间盒的区别" — 每个标题就是一个问题。</p></div>
+      </div>
+      <div class="principle-action">把文章中每个 H2/H3 标题改成"如果用户直接问这个问题，这一段就是答案"的形式。</div>
+    </div>
+
+    <!-- Principle 4 -->
+    <div class="principle-card reveal">
+      <div class="principle-head">
+        <div class="principle-n pn-4">04</div>
+        <div class="principle-title">一段只表达一个核心点</div>
+      </div>
+      <div class="principle-desc">AI 在提取信息时，段落是最小处理单元。一个段落塞进多个观点，会让 AI 难以判断这段话的语义中心，降低可引用性。"一段一主旨"是 GEO 写作的铁律。</div>
+      <div class="code-compare">
+        <div class="code-block bad"><div class="code-block-label">❌ 错误写法</div><p>运动对健康很重要，现代人普遍缺乏运动，我们应该减少久坐，同时要注意饮食均衡，睡眠也很关键，总之健康的生活方式需要多方面配合……</p></div>
+        <div class="code-block good"><div class="code-block-label">✅ 正确写法</div><p>每周150分钟有氧运动可将心血管疾病风险降低35%。（世界卫生组织建议标准）具体方式包括：快走、游泳、骑车或跳绳，每次至少持续10分钟。</p></div>
+      </div>
+      <div class="principle-action">阅读每个段落，给它写一个5字以内的"这段说了什么"摘要。如果写不出来，说明这段信息太混乱，需要拆分。</div>
+    </div>
+
+    <!-- Principle 5 -->
+    <div class="principle-card reveal">
+      <div class="principle-head">
+        <div class="principle-n pn-5">05</div>
+        <div class="principle-title">多用定义、步骤、清单、对比</div>
+      </div>
+      <div class="principle-desc">这四种格式是 AI 最容易直接提取使用的"信息块"格式。研究数据显示，含有定义的页面被 AI 引用的概率比纯叙述文章高约 57%，含对比的高约 55%，含步骤的高约 41%。</div>
+      <div class="code-compare">
+        <div class="code-block bad"><div class="code-block-label">❌ 错误写法</div><p>SEO是一种很重要的技术，它能帮助网站在搜索引擎里有更好的表现，不同的网站需要采用不同的方法……（纯描述，没有可摘取的结构）</p></div>
+        <div class="code-block good"><div class="code-block-label">✅ 正确写法</div><p>SEO（搜索引擎优化）是指通过技术和内容手段，提升网页在搜索结果中排名的过程。核心分三类：①技术SEO ②内容SEO ③外链建设。</p></div>
+      </div>
+      <div class="principle-action">浏览你最近写的一篇文章，标出所有"定义""步骤""清单""对比"的段落，统计比例。如果不到30%，优先改写这些部分。</div>
+    </div>
+
+    <!-- Principle 6 -->
+    <div class="principle-card reveal">
+      <div class="principle-head">
+        <div class="principle-n pn-6">06</div>
+        <div class="principle-title">提高信息可信度与可验证性</div>
+      </div>
+      <div class="principle-desc">可信度信号是 AI 筛选内容的重要维度。你不需要引用学术论文，但你需要让信息"看起来可以被检验"。具体数字、明确来源、作者专业背景，这些都是可信度信号。</div>
+      <div class="code-compare">
+        <div class="code-block bad"><div class="code-block-label">❌ 错误写法</div><p>据统计，很多人都有睡眠问题，而且这个数字还在增加，专家认为这是现代社会的重大问题……（"据统计""很多""专家"——都是不可验证的模糊表述）</p></div>
+        <div class="code-block good"><div class="code-block-label">✅ 正确写法</div><p>根据2023年中国睡眠研究会调查，中国成年人中约38%存在睡眠障碍，其中一线城市比例更高达44%。（数据具体，来源明确）</p></div>
+      </div>
+      <div class="principle-action">把文章中所有"据说""很多人""普遍认为"找出来，每一处都尝试替换为具体数字+来源，或者删掉这个说法。</div>
+    </div>
+
+    <!-- Principle 7 -->
+    <div class="principle-card reveal">
+      <div class="principle-head">
+        <div class="principle-n pn-7">07</div>
+        <div class="principle-title">减少空话，增加可摘取的信息块</div>
+      </div>
+      <div class="principle-desc">信息密度是 GEO 内容质量的核心指标之一。空话型内容（"这是一个非常重要的话题""在这篇文章里我们将会……"）不仅对 AI 无用，还会稀释整体信息密度，降低内容的引用价值。</div>
+      <div class="code-compare">
+        <div class="code-block bad"><div class="code-block-label">❌ 错误写法</div><p>健康是非常重要的，我们都知道身体是革命的本钱，因此关注自己的健康状况是每一个人都应该做的事情，接下来我将为大家介绍……</p></div>
+        <div class="code-block good"><div class="code-block-label">✅ 正确写法</div><p>（直接删除以上内容，从第一个有价值的信息点开始：）保持健康的5个核心习惯：充足睡眠（7-9小时）、规律运动（每周150分钟）……</p></div>
+      </div>
+      <div class="principle-action">给文章中每一句话提问：如果 AI 只保留这一句话，它有没有独立的信息价值？没有的句子，考虑删除。</div>
+    </div>
+
+    <!-- Principle 8 -->
+    <div class="principle-card reveal">
+      <div class="principle-head">
+        <div class="principle-n pn-8">08</div>
+        <div class="principle-title">针对 AI 引用场景优化表达</div>
+      </div>
+      <div class="principle-desc">思考：如果 AI 只能从你的内容里截取一段话来回答用户的问题，哪一段会是最好的候选？把那段话写得"即使单独出现也完全清晰自洽"，就是针对引用场景的优化。</div>
+      <div class="code-compare">
+        <div class="code-block bad"><div class="code-block-label">❌ 错误写法</div><p>如上所述，这种情况下用户应该按照前面提到的方法进行处理，具体的细节我们在第三部分已经有过说明……（高度依赖上下文，无法单独使用）</p></div>
+        <div class="code-block good"><div class="code-block-label">✅ 正确写法</div><p>当遇到密码忘记的问题时，应按以下步骤处理：①点击"忘记密码"→②输入注册邮箱→③在邮件里点击重置链接→④设置新密码（8-20位，含字母和数字）。</p></div>
+      </div>
+      <div class="principle-action">挑选文章中你认为最核心的3个段落，测试：把它们单独发给朋友看，不给任何前后文，对方能否理解？如果不能，重写。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     ROADMAP
+============================================================ -->
+<section id="roadmap" class="section section-alt">
+  <div class="container">
+    <div class="reveal">
+      <span class="section-label">08 · 入门路线图</span>
+      <h2 class="section-title">从 0 开始做 GEO 的 7 步实操流程</h2>
+      <p class="section-desc">照着这个路线走，第一篇 GEO 友好的内容就在眼前。</p>
+    </div>
+
+    <div class="roadmap reveal">
+      <div class="roadmap-step">
+        <div class="roadmap-dot">1</div>
+        <div class="roadmap-card">
+          <h3>明确你的目标用户是谁</h3>
+          <p>在写任何内容之前，先把目标用户画出来：他们是谁？年龄职业？面临什么问题？知识水平如何？使用什么设备和平台提问？用户越具体，你的内容越有针对性，AI 匹配引用的概率越高。</p>
+          <div class="roadmap-tip">工具方法：写一个"用户画像卡"，只需5个字段：职业、痛点、提问习惯、知识水平、常用平台。</div>
+        </div>
+      </div>
+      <div class="roadmap-step">
+        <div class="roadmap-dot">2</div>
+        <div class="roadmap-card">
+          <h3>收集他们真实会问的问题</h3>
+          <p>去 ChatGPT、Perplexity、知乎、小红书搜索你的领域，看用户都在问什么问题。记录下来，这些问题就是你未来内容的"选题库"。注意区分：他们真正在问的问题，而不是你觉得他们应该问的问题。</p>
+          <div class="roadmap-tip">收集20个真实问题，按"基础→进阶→深度"分成三组，优先写基础组。</div>
+        </div>
+      </div>
+      <div class="roadmap-step">
+        <div class="roadmap-dot">3</div>
+        <div class="roadmap-card">
+          <h3>选一个问题，彻底回答它</h3>
+          <p>从你的问题库里选一个，用一篇内容彻底回答它。不要试图一篇文章回答所有问题。"彻底回答一个问题"比"浅层涉及十个问题"对 GEO 的价值高得多。一篇内容 = 一个核心问题 = 一个完整答案。</p>
+          <div class="roadmap-tip">判断标准：如果用户看完这一篇，关于这个问题就不需要再看别的内容了，那就说明你回答得足够彻底。</div>
+        </div>
+      </div>
+      <div class="roadmap-step">
+        <div class="roadmap-dot">4</div>
+        <div class="roadmap-card">
+          <h3>设计文章结构（用标题骨架先写）</h3>
+          <p>在正式写内容之前，先把文章的所有标题列出来。标题骨架就是你的内容地图，每个 H2 和 H3 都应该是用户可能追问的子问题。标题骨架写好了，内容就是在填充每个子问题的答案。</p>
+          <div class="roadmap-tip">标题骨架模板：H1（主问题）→ H2（核心定义）→ H2（步骤/原因/类型）→ H2（常见误区或注意事项）→ H2（总结/延伸问题）</div>
+        </div>
+      </div>
+      <div class="roadmap-step">
+        <div class="roadmap-dot">5</div>
+        <div class="roadmap-card">
+          <h3>写正文时嵌入结构化信息块</h3>
+          <p>在每个 H2 下面，至少包含以下之一：清晰的定义句、编号步骤、简单表格、或可独立阅读的清单。每段的第一句就是核心结论，不要让读者和 AI 等到最后。每个信息块都要能"单独拿出来有意义"。</p>
+          <div class="roadmap-tip">写完每段话后自我检测：第一句能独立作为答案吗？有没有具体数字？这段话单独看能理解吗？</div>
+        </div>
+      </div>
+      <div class="roadmap-step">
+        <div class="roadmap-dot">6</div>
+        <div class="roadmap-card">
+          <h3>补充可信度信号</h3>
+          <p>回头检查整篇文章，找出所有模糊表述（"很多""据说""普遍认为"），尽量替换为具体数字和来源。如果实在没有权威数据，可以说明你的判断依据，比如"基于我5年的行业经验"——有依据总比没依据好。</p>
+          <div class="roadmap-tip">至少在文章中找到3处可以补充"具体数字+来源"的地方，认真查一下资料填进去。</div>
+        </div>
+      </div>
+      <div class="roadmap-step">
+        <div class="roadmap-dot">7</div>
+        <div class="roadmap-card">
+          <h3>发布后追踪 AI 引用情况，持续迭代</h3>
+          <p>发布内容后，在 ChatGPT、Perplexity、Google AI Overview 里搜索你的目标问题，看是否出现了对你内容的引用。如果没有，回头检查：语义是否匹配？结构是否够清晰？信息密度是否够高？根据结果迭代改进。</p>
+          <div class="roadmap-tip">每周花30分钟，用5个核心问题在各平台测试，记录你的内容被引用情况，建立优化日志。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     MISCONCEPTIONS
+============================================================ -->
+<section id="misconceptions" class="section">
+  <div class="container">
+    <div class="reveal">
+      <span class="section-label">09 · 常见误区</span>
+      <h2 class="section-title">GEO 新手最容易踩的 8 个坑</h2>
+      <p class="section-desc">点击展开查看每个误区的正确做法。</p>
+    </div>
+
+    <div class="reveal" id="misconceptionList">
+      <div class="misconception-item">
+        <button class="misconception-toggle" onclick="toggleMis(this)">
+          <div class="misconception-icon">✕</div>
+          <div class="misconception-title">误区1：堆关键词就能被 AI 引用</div>
+          <span class="misconception-caret">▼</span>
+        </button>
+        <div class="misconception-body">
+          <div class="misconception-inner">
+            <div class="misconception-why">关键词堆砌是传统 SEO 时代的做法。AI 不是靠关键词出现频率来判断引用价值的，它靠的是语义理解——内容是否真正在回答这个问题，信息是否准确，结构是否清晰。关键词堆砌不仅无效，还可能让内容显得语义混乱，降低 AI 的信任度。</div>
+            <div class="misconception-fix">专注于彻底回答一个真实问题，自然使用相关词汇。关键词出现的"语境"比出现的"频次"重要100倍。</div>
+          </div>
+        </div>
+      </div>
+      <div class="misconception-item">
+        <button class="misconception-toggle" onclick="toggleMis(this)">
+          <div class="misconception-icon">✕</div>
+          <div class="misconception-title">误区2：内容越长越容易被引用</div>
+          <span class="misconception-caret">▼</span>
+        </button>
+        <div class="misconception-body">
+          <div class="misconception-inner">
+            <div class="misconception-why">长度不是 GEO 的衡量标准，信息密度才是。一篇500字但每句话都有信息价值的内容，远比一篇5000字充满废话和铺垫的内容更容易被 AI 采用。研究数据显示，AI 高引用页面的平均长度约为1,943词，而低引用页面约170词——差距在于信息密度，而不是单纯的字数堆砌。</div>
+            <div class="misconception-fix">以"彻底回答问题所需的最少字数"为目标，而不是凑字数。每一句话都要能通过"如果删掉，信息是否损失"的测试。</div>
+          </div>
+        </div>
+      </div>
+      <div class="misconception-item">
+        <button class="misconception-toggle" onclick="toggleMis(this)">
+          <div class="misconception-icon">✕</div>
+          <div class="misconception-title">误区3：GEO 就是 SEO 换个名字</div>
+          <span class="misconception-caret">▼</span>
+        </button>
+        <div class="misconception-body">
+          <div class="misconception-inner">
+            <div class="misconception-why">两者的核心优化逻辑完全不同。SEO 优化的对象是搜索引擎的排名算法（链接、点击、权重）；GEO 优化的对象是 AI 的理解和引用机制（语义匹配、内容可信度、信息可摘取性）。名字相似，但它们服务的系统工作原理完全不同，所以优化策略也大相径庭。</div>
+            <div class="misconception-fix">把 SEO 和 GEO 看成两个互补的技能分别学习。了解 AI 如何理解和选择内容，这是 GEO 的核心认知，与 SEO 的排名逻辑本质不同。</div>
+          </div>
+        </div>
+      </div>
+      <div class="misconception-item">
+        <button class="misconception-toggle" onclick="toggleMis(this)">
+          <div class="misconception-icon">✕</div>
+          <div class="misconception-title">误区4：只要蹭 AI 热点关键词就能被引用</div>
+          <span class="misconception-caret">▼</span>
+        </button>
+        <div class="misconception-body">
+          <div class="misconception-inner">
+            <div class="misconception-why">表面提及热门词汇和真正在这个话题上有信息价值，是两件完全不同的事。AI 能理解语义，单纯出现"ChatGPT""生成式AI"等词汇，不能提升被引用的概率。AI 需要的是"这段内容真的在回答关于这个话题的具体问题"。</div>
+            <div class="misconception-fix">不要追热点词汇，而要成为某个具体问题的最佳回答。宁可在一个小众问题上做到极致，也不要在宽泛话题上泛泛而谈。</div>
+          </div>
+        </div>
+      </div>
+      <div class="misconception-item">
+        <button class="misconception-toggle" onclick="toggleMis(this)">
+          <div class="misconception-icon">✕</div>
+          <div class="misconception-title">误区5：内容"高深专业"就更容易被采纳</div>
+          <span class="misconception-caret">▼</span>
+        </button>
+        <div class="misconception-body">
+          <div class="misconception-inner">
+            <div class="misconception-why">高深的专业术语未必提高可信度，反而可能降低语义清晰度。AI 优先选择的是"对目标受众来说最有帮助的表达"，而不是"最难懂的表达"。如果你的内容连 AI 都难以准确理解，更无法被正确引用。</div>
+            <div class="misconception-fix">用最简单的语言讲清楚复杂概念。深度不来自词汇难度，而来自信息密度和洞察深度。"能让高中生看懂的解释"往往比"学术论文式的表述"更容易被 AI 有效引用。</div>
+          </div>
+        </div>
+      </div>
+      <div class="misconception-item">
+        <button class="misconception-toggle" onclick="toggleMis(this)">
+          <div class="misconception-icon">✕</div>
+          <div class="misconception-title">误区6：GEO 只适合大品牌，个人做了没用</div>
+          <span class="misconception-caret">▼</span>
+        </button>
+        <div class="misconception-body">
+          <div class="misconception-inner">
+            <div class="misconception-why">GEO 的引用逻辑与传统 SEO 不同，它不完全依赖域名权重。一篇个人博客上的高质量内容，如果语义匹配度高、结构清晰、信息密度足够，一样有可能被 AI 引用，超越权重更高但内容质量更低的大型网站。</div>
+            <div class="misconception-fix">把 GEO 当作个人内容质量的提升框架，而不是品牌规模的竞争。在你熟悉的细分领域深耕，做到"这个具体问题上最好的来源"。</div>
+          </div>
+        </div>
+      </div>
+      <div class="misconception-item">
+        <button class="misconception-toggle" onclick="toggleMis(this)">
+          <div class="misconception-icon">✕</div>
+          <div class="misconception-title">误区7：做了一次 GEO 优化就完事了</div>
+          <span class="misconception-caret">▼</span>
+        </button>
+        <div class="misconception-body">
+          <div class="misconception-inner">
+            <div class="misconception-why">AI 平台在持续更新，用户的提问方式在变，竞争内容也在增加。GEO 不是一次性优化，而是持续迭代的过程。一篇今天被引用的内容，三个月后如果信息过时或有更好的竞争者出现，可能就被替换了。</div>
+            <div class="misconception-fix">建立"内容追踪—评估—迭代"的定期循环。每季度检查一次你的核心内容，更新过时数据，补充新发现，优化结构。</div>
+          </div>
+        </div>
+      </div>
+      <div class="misconception-item">
+        <button class="misconception-toggle" onclick="toggleMis(this)">
+          <div class="misconception-icon">✕</div>
+          <div class="misconception-title">误区8：FAQ 格式是 GEO 的万能公式</div>
+          <span class="misconception-caret">▼</span>
+        </button>
+        <div class="misconception-body">
+          <div class="misconception-inner">
+            <div class="misconception-why">很多人听说"AI 爱 FAQ 格式"就把所有内容都做成问答。但数据显示，纯 Q&amp;A 格式页面的平均引用影响力反而比非 Q&amp;A 页面低 5.7%。问题不在于格式，而在于答案质量。做成 FAQ 但每个答案都很浅薄，不如一段深度回答一个问题的普通段落。</div>
+            <div class="misconception-fix">FAQ 是工具，不是目标。用 FAQ 补充核心内容而不是替代核心内容。每个 FAQ 的答案要完整、有信息价值，而不是凑格式。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     CHECKLIST
+============================================================ -->
+<section id="checklist" class="section section-alt">
+  <div class="container">
+    <div class="reveal">
+      <span class="section-label">10 · 自查清单</span>
+      <h2 class="section-title">GEO 内容发布前自查清单</h2>
+      <p class="section-desc">点击每一项标记完成状态，发布前至少达到 80% 以上。</p>
+    </div>
+
+    <div class="reveal">
+      <div class="checklist-progress">
+        <div class="progress-label">
+          <span>完成进度</span>
+          <span id="progressText">0 / 12</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+      <div class="checklist-grid" id="checklistGrid">
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text"><h4>明确回答了用户问题</h4><p>内容有一个核心问题，并给出了完整答案</p></div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text"><h4>首段就给出结论</h4><p>最核心的答案在开头就出现，不让人等到最后</p></div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text"><h4>有清晰的层级标题</h4><p>H1/H2/H3 结构清晰，每个标题本身就是一个有意义的问题或主题</p></div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text"><h4>包含定义型内容块</h4><p>核心概念有明确的一句话定义，不依赖读者自行理解</p></div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text"><h4>包含步骤、清单或对比</h4><p>至少有一种结构化信息块，便于 AI 直接提取</p></div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text"><h4>语言简洁，无空话废话</h4><p>删掉所有"本文将……""众所周知……"类铺垫</p></div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text"><h4>具备可信度信号</h4><p>有具体数字、明确来源或专业背景声明</p></div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text"><h4>每段一个核心主旨</h4><p>每个段落聚焦一个观点，不混杂多个主题</p></div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text"><h4>信息块可单独理解</h4><p>关键段落拿出来单独看，不依赖上下文也能理解</p></div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text"><h4>避免模糊不清表述</h4><p>没有"据说""很多人""可能有效"等不可验证的说法</p></div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text"><h4>对目标受众友好</h4><p>专业术语都有解释，假设读者没有背景知识</p></div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text"><h4>内容聚焦、不发散</h4><p>一篇内容只回答一个核心问题，不试图面面俱到</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     GEO TEMPLATE
+============================================================ -->
+<section class="section">
+  <div class="container">
+    <div class="reveal">
+      <span class="section-label">加分项 · 写作模板</span>
+      <h2 class="section-title">GEO 内容写作模板</h2>
+      <p class="section-desc">复制这个结构模板，填入你的内容，快速产出 GEO 友好的文章。</p>
+    </div>
+    <div class="template-box reveal">
+<span class="tmpl-comment"># =============================================</span>
+<span class="tmpl-comment"># GEO 内容写作模板 — 照着填就对了</span>
+<span class="tmpl-comment"># =============================================</span>
+
+<span class="tmpl-section">【文章标题】</span>  <span class="tmpl-value">用一个真实用户会提问的句子作为标题</span>
+<span class="tmpl-comment">例：番茄工作法是什么？如何用它提升专注力（附完整使用步骤）</span>
+
+<span class="tmpl-section">【开头：结论优先段（2-4句）】</span>
+<span class="tmpl-key">一句话定义：</span>  <span class="tmpl-value">[核心概念] 是指 [简明定义]，适用于 [适用场景]。</span>
+<span class="tmpl-key">核心结论：</span>    <span class="tmpl-value">它能帮助 [目标用户] 解决 [具体问题]，主要方式是 [核心机制]。</span>
+<span class="tmpl-key">数据支撑：</span>    <span class="tmpl-value">根据 [来源]，使用该方法的人平均 [具体效果数据]。</span>
+
+<span class="tmpl-section">【主体模块 1：是什么？】</span>
+<span class="tmpl-key">定义块：</span>      <span class="tmpl-value">[概念名称] 的核心是 [一句话定义]。</span>
+<span class="tmpl-key">白话解释：</span>    <span class="tmpl-value">简单来说，[用比喻或类比解释]。</span>
+<span class="tmpl-key">与类似概念区分：</span> <span class="tmpl-value">[概念A] 和 [概念B] 的区别在于 [核心差异]。</span>
+
+<span class="tmpl-section">【主体模块 2：为什么/原因？】</span>
+<span class="tmpl-key">原因1：</span>       <span class="tmpl-value">[具体原因] — 支撑数据或来源</span>
+<span class="tmpl-key">原因2：</span>       <span class="tmpl-value">[具体原因] — 支撑数据或来源</span>
+<span class="tmpl-key">原因3：</span>       <span class="tmpl-value">[具体原因] — 支撑数据或来源</span>
+
+<span class="tmpl-section">【主体模块 3：怎么做？（步骤清单）】</span>
+<span class="tmpl-key">第1步：</span>       <span class="tmpl-value">[动作] + [具体说明] + [预期结果]</span>
+<span class="tmpl-key">第2步：</span>       <span class="tmpl-value">[动作] + [具体说明] + [预期结果]</span>
+<span class="tmpl-key">第3步：</span>       <span class="tmpl-value">[动作] + [具体说明] + [预期结果]</span>
+
+<span class="tmpl-section">【常见误区（可选）】</span>
+<span class="tmpl-key">误区：</span>        <span class="tmpl-value">很多人误以为 [错误认知]，实际上 [正确事实]。</span>
+
+<span class="tmpl-section">【FAQ（至少3条）】</span>
+<span class="tmpl-key">Q：</span>           <span class="tmpl-value">[用户最常追问的子问题]</span>
+<span class="tmpl-key">A：</span>           <span class="tmpl-value">[直接、完整的答案，不依赖上下文]</span>
+
+<span class="tmpl-section">【结尾：行动号召】</span>
+<span class="tmpl-key">下一步建议：</span>  <span class="tmpl-value">如果你想开始实践，第一步是 [具体可执行的行动]。</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     LEARNING PLAN
+============================================================ -->
+<section id="plan" class="section section-alt">
+  <div class="container">
+    <div class="reveal">
+      <span class="section-label">11 · 学习建议</span>
+      <h2 class="section-title">适合新手的 7 天 GEO 入门练习计划</h2>
+      <p class="section-desc">每天30分钟，7天建立 GEO 内容思维框架。</p>
+    </div>
+
+    <div class="plan-week reveal">
+      <div class="plan-day">
+        <div class="plan-day-n">Day 1</div>
+        <div class="plan-day-task">建立认知</div>
+        <div class="plan-day-detail">读完本指南，理解 GEO 的 6 个核心概念。写下自己的一句话总结"GEO 是什么"。</div>
+      </div>
+      <div class="plan-day">
+        <div class="plan-day-n">Day 2</div>
+        <div class="plan-day-task">观察 AI</div>
+        <div class="plan-day-detail">在 ChatGPT 和 Perplexity 里提问 10 个你领域内的问题，观察它们引用了什么样的内容。</div>
+      </div>
+      <div class="plan-day">
+        <div class="plan-day-n">Day 3</div>
+        <div class="plan-day-task">收集问题</div>
+        <div class="plan-day-detail">整理你目标用户会问的 20 个真实问题，按难度分级，建立你的内容选题库。</div>
+      </div>
+      <div class="plan-day">
+        <div class="plan-day-n">Day 4</div>
+        <div class="plan-day-task">改写练习</div>
+        <div class="plan-day-detail">找一篇你写过的旧内容，按 8 个原则重新改写其中最重要的 3 段，对比前后差异。</div>
+      </div>
+      <div class="plan-day">
+        <div class="plan-day-n">Day 5</div>
+        <div class="plan-day-task">写第一篇</div>
+        <div class="plan-day-detail">用 GEO 写作模板，针对一个具体问题写一篇新内容，应用"先结论后展开"原则。</div>
+      </div>
+      <div class="plan-day">
+        <div class="plan-day-n">Day 6</div>
+        <div class="plan-day-task">测试引用</div>
+        <div class="plan-day-detail">把写好的内容发布或分享，在 AI 搜索里测试目标问题，看是否出现对应内容的引用。</div>
+      </div>
+      <div class="plan-day">
+        <div class="plan-day-n">Day 7</div>
+        <div class="plan-day-task">建立习惯</div>
+        <div class="plan-day-detail">制定你的 GEO 内容优化例行计划：每月检查一次，每季度迭代一次，持续追踪引用情况。</div>
+      </div>
+    </div>
+
+    <div class="learn-tip reveal">
+      <h3>如何判断自己写的内容有没有 GEO 价值？</h3>
+      <ul class="learn-tip-list">
+        <li>把你内容中最重要的一段话单独截出来，发给一个没读过这篇文章的朋友——他能立刻理解这段话的意思吗？</li>
+        <li>用你文章要回答的问题去 ChatGPT 或 Perplexity 提问，看 AI 的回答结构——你的内容是否能直接"嵌入"到这个结构中？</li>
+        <li>把你文章的所有标题复制出来列成清单——只看标题，不看正文，用户能不能基本判断"这篇文章讲了什么，能帮我解决什么问题"？</li>
+        <li>数一下文章里有多少句话包含"具体数字"或"明确来源"——如果一篇1000字的文章里一个数字都没有，可信度信号很弱。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     FINAL / SUMMARY + FAQ
+============================================================ -->
+<section id="final">
+  <div class="container" style="position:relative;z-index:1">
+    <div style="text-align:center;margin-bottom:64px" class="reveal">
+      <div style="display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.5);background:rgba(255,255,255,.08);padding:5px 14px;border-radius:99px;margin-bottom:20px">核心总结</div>
+      <h2 class="final-title">GEO 的本质，<br>是更清晰地回答人的问题</h2>
+      <p class="final-desc">GEO 的核心不是讨好机器，而是让你的内容真正有用——对真实的人，解决真实的问题。当你把内容写得足够清晰、足够可信、足够有信息价值时，AI 只是自然而然地把你的内容推荐出去。</p>
+      <div class="final-btns">
+        <button class="btn-white" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ 回到顶部重新读</button>
+        <button class="btn-outline-white" onclick="document.getElementById('checklistGrid').scrollIntoView({behavior:'smooth'})">→ 现在去做自查清单</button>
+      </div>
+    </div>
+
+    <!-- Final FAQ -->
+    <div style="max-width:720px;margin:0 auto" class="reveal">
+      <div style="text-align:center;margin-bottom:32px">
+        <div style="font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.4);margin-bottom:12px">初学者最常问的问题</div>
+        <h3 style="font-size:1.3rem;font-weight:700;color:#fff">5 个 GEO 新手常见问题</h3>
+      </div>
+      <div class="faq-list">
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)">
+            <span class="faq-q-text">Q：我没有技术背景，能学 GEO 吗？</span>
+            <span class="faq-q-icon">+</span>
+          </button>
+          <div class="faq-a"><div class="faq-a-inner">完全可以。GEO 的核心是内容写作思维，不涉及任何编程或技术操作。你需要的是改变写内容的思路：从"我想讲什么"转向"用户在问什么，怎么直接回答"。任何能写文章、写博客的人，都能学会 GEO 的基本原则。</div></div>
+        </div>
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)">
+            <span class="faq-q-text">Q：GEO 优化需要多长时间才能看到效果？</span>
+            <span class="faq-q-icon">+</span>
+          </button>
+          <div class="faq-a"><div class="faq-a-inner">相对传统 SEO，GEO 的反馈周期可以更短。一篇高质量的 GEO 优化内容，最快几天就可能被 AI 系统抓取并引用。但稳定、持续的引用效果，通常需要3-6个月的持续内容积累。建议先测试5-10篇内容，观察引用情况，再逐步扩大规模。</div></div>
+        </div>
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)">
+            <span class="faq-q-text">Q：做了 GEO 之后，原来的 SEO 还需要做吗？</span>
+            <span class="faq-q-icon">+</span>
+          </button>
+          <div class="faq-a"><div class="faq-a-inner">需要，两者可以并行。好的 GEO 内容（结构清晰、信息密度高、回答真实问题）通常对传统 SEO 也有正面帮助。建议把 GEO 原则融入日常内容创作，而不是当成独立的工作流程。长期来看，内容质量提升同时服务于两个渠道。</div></div>
+        </div>
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)">
+            <span class="faq-q-text">Q：中文内容在 GEO 上有没有劣势？</span>
+            <span class="faq-q-icon">+</span>
+          </button>
+          <div class="faq-a"><div class="faq-a-inner">有一定的现实差异。根据现有研究，英文 Prompt 在主流 AI 平台上平均获得更多引用（11.68 vs 10.41），Google AI Overview 上这个差距更明显（11.57 vs 7.53）。这部分是因为训练数据中英文内容占比更高。但对于中文受众服务来说，GEO 原则同样有效，且中文高质量内容在中文提问场景下竞争相对较少。</div></div>
+        </div>
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)">
+            <span class="faq-q-text">Q：怎么确认我的内容真的被 AI 引用了？</span>
+            <span class="faq-q-icon">+</span>
+          </button>
+          <div class="faq-a"><div class="faq-a-inner">最直接的方法：在 ChatGPT（联网版）、Perplexity、Google AI Overview 里提问你的目标问题，看看答案是否出现了对你内容或网站的引用/链接。也可以监控你的网站分析数据，看是否有来自 AI 平台的引用流量。部分第三方工具（如 Dageno、RankScale 等）也提供 AI 引用追踪功能。</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CTA Bottom -->
+    <div style="text-align:center;margin-top:80px;padding-top:64px;border-top:1px solid rgba(255,255,255,.08)" class="reveal">
+      <p style="font-size:1.3rem;font-weight:700;color:#fff;margin-bottom:12px">现在就用 GEO 思维，重写你的第一篇内容</p>
+      <p style="font-size:.9rem;color:rgba(255,255,255,.5);margin-bottom:32px">从回答一个真实问题开始。不需要完美，需要真实。</p>
+      <div class="final-btns">
+        <button class="btn-white" onclick="document.getElementById('roadmap').scrollIntoView({behavior:'smooth'})">查看 7 步实操流程</button>
+        <button class="btn-outline-white" onclick="document.getElementById('practice').scrollIntoView({behavior:'smooth'})">复习 8 个写作原则</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <p>从 0 到 1 入门 GEO：给小白看的生成式引擎优化完整指南</p>
+    <p style="margin-top:8px;font-size:.72rem">GEO 的本质是更清晰地回答人的问题 · 内容质量是一切的基础</p>
+  </div>
+</footer>
+
+<script>
+/* =============================================
+   Scroll Reveal
+============================================= */
+const revealEls = document.querySelectorAll('.reveal');
+if ('IntersectionObserver' in window) {
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.classList.add('visible');
+        observer.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+  revealEls.forEach(el => observer.observe(el));
+} else {
+  revealEls.forEach(el => el.classList.add('visible'));
+}
+
+/* =============================================
+   Nav scroll state & spy
+============================================= */
+const nav = document.getElementById('nav');
+window.addEventListener('scroll', () => {
+  nav.classList.toggle('scrolled', window.scrollY > 20);
+});
+
+/* =============================================
+   Mobile Menu
+============================================= */
+const toggle = document.getElementById('navToggle');
+const menu = document.getElementById('mobile-menu');
+if (toggle && menu) {
+  toggle.addEventListener('click', () => {
+    menu.classList.toggle('open');
+  });
+  menu.querySelectorAll('a').forEach(a => {
+    a.addEventListener('click', () => menu.classList.remove('open'));
+  });
+}
+
+/* =============================================
+   Misconceptions accordion
+============================================= */
+function toggleMis(btn) {
+  const item = btn.parentElement;
+  const isOpen = item.classList.contains('open');
+  document.querySelectorAll('.misconception-item.open').forEach(i => i.classList.remove('open'));
+  if (!isOpen) item.classList.add('open');
+}
+
+/* =============================================
+   Final FAQ accordion
+============================================= */
+function toggleFaq(btn) {
+  const item = btn.parentElement;
+  const isOpen = item.classList.contains('open');
+  document.querySelectorAll('.faq-item.open').forEach(i => i.classList.remove('open'));
+  if (!isOpen) item.classList.add('open');
+}
+
+/* =============================================
+   Checklist
+============================================= */
+function toggleCheck(item) {
+  item.classList.toggle('checked');
+  updateProgress();
+}
+function updateProgress() {
+  const total = document.querySelectorAll('.check-item').length;
+  const checked = document.querySelectorAll('.check-item.checked').length;
+  const pct = Math.round((checked / total) * 100);
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressText').textContent = checked + ' / ' + total;
+}
+
+/* =============================================
+   Start button smooth scroll
+============================================= */
+const startBtn = document.getElementById('startBtn');
+if (startBtn) {
+  startBtn.addEventListener('click', function(e) {
+    e.preventDefault();
+    document.getElementById('concepts').scrollIntoView({ behavior: 'smooth' });
+  });
+}
+
+/* =============================================
+   Nav active link tracking
+============================================= */
+const sections = document.querySelectorAll('section[id]');
+const navLinks = document.querySelectorAll('.nav-links a');
+const ioOpts = { rootMargin: '-30% 0px -60% 0px' };
+if ('IntersectionObserver' in window) {
+  const sectionObs = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        const id = e.target.getAttribute('id');
+        navLinks.forEach(l => {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + id);
+        });
+      }
+    });
+  }, ioOpts);
+  sections.forEach(s => sectionObs.observe(s));
+}
+</script>
+</body>
+</html>
